@@ -1,33 +1,27 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Dashboard</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
-</head>
-<body>
-    <h1>Your Summarization History</h1>
-    <table>
-        <thead>
-            <tr>
-                <th>ID</th>
-                <th>Original Text</th>
-                <th>Summary</th>
-                <th>Actions</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for summary in summaries %}
-            <tr>
-                <td>{{ summary.id }}</td>
-                <td>{{ summary.text[:100] }}...</td>
-                <td>{{ summary.summary[:100] }}...</td>
-                <td>
-                    <a href="/delete_summary/{{ summary.id }}">Delete</a>
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</body>
-</html>
+{% extends "base.html" %}
+{% block title %}Summary history — Shortex{% endblock %}
+{% block content %}
+<h1>Your summary history</h1>
+{% if summaries %}
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>ID</th><th>Original text</th><th>Summary</th><th>Actions</th></tr></thead>
+    <tbody>
+    {% for summary in summaries %}
+      <tr>
+        <td>{{ summary.id }}</td>
+        <td>{{ summary.text[:100] }}{% if summary.text|length > 100 %}…{% endif %}</td>
+        <td>{{ summary.summary[:100] }}{% if summary.summary|length > 100 %}…{% endif %}</td>
+        <td>
+          <form method="post" action="{{ url_for('delete_summary', summary_id=summary.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="danger">Delete</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}<p>No saved summaries. <a href="{{ url_for('summarize') }}">Create a summary.</a></p>{% endif %}
+{% endblock %}

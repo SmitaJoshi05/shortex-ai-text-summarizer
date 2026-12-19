@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Sign up' if signup else 'Log in' }} — Shortex{% endblock %}
+{% block content %}
+<section class="auth-panel">
+  <h1>{{ 'Create an account' if signup else 'Log in' }}</h1>
+  {% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="email">Email</label>
+    <input type="email" id="email" name="email" autocomplete="email" maxlength="100" required>
+    <label for="password">Password</label>
+    <input type="password" id="password" name="password" autocomplete="{{ 'new-password' if signup else 'current-password' }}" maxlength="128" {% if signup %}minlength="12"{% endif %} required>
+    {% if signup %}<p>Use 12–128 characters.</p>{% endif %}
+    <button type="submit">{{ 'Sign up' if signup else 'Log in' }}</button>
+  </form>
+  {% if signup %}
+  <p>Already registered? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+  {% else %}
+  <p>No account? <a href="{{ url_for('auth.signup') }}">Sign up</a></p>
+  {% endif %}
+</section>
+{% endblock %}

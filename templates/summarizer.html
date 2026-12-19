@@ -1,44 +1,28 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Summarize Text</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
-    <style>
-        .summarizer-container {
-            display: flex;
-            padding: 20px;
-            gap: 20px;
-        }
-        textarea {
-            width: 100%;
-            height: 300px;
-            resize: vertical;
-            padding: 10px;
-        }
-        .box {
-            flex: 1;
-        }
-        .btn {
-            margin-top: 10px;
-        }
-    </style>
-</head>
-<body>
-    <h1>Summarize Your Text</h1>
-    <form method="POST" enctype="multipart/form-data">
-        <div class="summarizer-container">
-            <div class="box">
-                <h3>Enter Text or Upload File</h3>
-                <textarea name="text" placeholder="Paste your text here">{{ original if original else "" }}</textarea>
-                <input type="file" name="file" accept=".txt,.pdf">
-                <button class="btn" type="submit">Summarize</button>
-            </div>
-            <div class="box">
-                <h3>Summary</h3>
-                <textarea readonly>{{ summary if summary else "" }}</textarea>
-            </div>
-        </div>
-    </form>
-</body>
-</html>
+{% extends "base.html" %}
+{% block title %}Summarize text — Shortex{% endblock %}
+{% block content %}
+<h1>Summarize your text</h1>
+{% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}
+{% if signed_in %}
+<p>Signed-in summaries and their original text are saved to your history. Avoid submitting confidential information.</p>
+{% else %}
+<p>Guest summaries are not saved to the database.</p>
+{% endif %}
+<p>TXT (UTF-8) and PDF files only; up to 5 MB, 30 PDF pages and 50,000 characters. An uploaded file takes precedence over pasted text. Long inputs may be truncated by the current model.</p>
+<form method="post" enctype="multipart/form-data">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="workspace">
+    <div>
+      <label for="text">Original text</label>
+      <textarea id="text" name="text" maxlength="50000">{{ original or "" }}</textarea>
+      <label for="file">Upload a document</label>
+      <input id="file" type="file" name="file" accept=".txt,.pdf">
+      <button type="submit">Summarize</button>
+    </div>
+    <div>
+      <label for="summary">Generated summary</label>
+      <textarea id="summary" readonly>{{ summary or "" }}</textarea>
+    </div>
+  </div>
+</form>
+{% endblock %}
