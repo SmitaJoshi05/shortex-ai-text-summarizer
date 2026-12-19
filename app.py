@@ -1,24 +1,25 @@
 import os
 import threading
+from pathlib import Path
 
-from flask import Flask
+from flask import Flask, current_app
 
 from auth import auth_bp, register_reset_command
 from config import configure
 from db import init_db
 from errors import register_handlers
 from routes import create_summary_blueprint
+from model import create_summarizer
+from services.model_commands import register_model_commands
 from security import csrf, current_user, limiter
-from services.documents import extract_text_from_file
 from services.history import register_retention_command
 
-# Single-process inference guard; Phase 4 will improve model lifecycle.
+# Process-wide guard also bounds document parsing before generation.
 inference_slot = threading.BoundedSemaphore(1)
 
 
 def summarize_text(text):
-    from model import summarize_text as run_model
-    return run_model(text)
+    return current_app.extensions["shortex_summarizer"].summarize(text)
 
 
 class PrivacyFlask(Flask):
@@ -33,12 +34,16 @@ def create_app(config=None):
     configure(app, config)
     os.makedirs(app.instance_path, exist_ok=True)
     init_db(app)
+    app.extensions["shortex_summarizer"] = create_summarizer(
+        Path(app.config["MODEL_CACHE_DIR"]), app.config["INFERENCE_SETTINGS"]
+    )
     csrf.init_app(app)
     limiter.init_app(app)
     app.register_blueprint(auth_bp)
     app.register_blueprint(create_summary_blueprint(lambda text: summarize_text(text), inference_slot))
     register_reset_command(app)
     register_retention_command(app)
+    register_model_commands(app)
     register_handlers(app)
     app.context_processor(lambda: {"signed_in": current_user() is not None})
     return app

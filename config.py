@@ -4,6 +4,7 @@ from datetime import timedelta
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
 from dotenv import load_dotenv
+from services.inference import InferenceSettings
 
 def valid_secret(value):
     return (
@@ -41,8 +42,22 @@ def configure(app, config=None):
         RATELIMIT_SWALLOW_ERRORS=False,
         DEBUG=False,
     )
+    defaults = InferenceSettings()
+    for field in defaults.__dataclass_fields__:
+        key = "MODEL_" + field.upper()
+        try:
+            app.config[key] = int(os.getenv("SHORTEX_" + key, str(getattr(defaults, field))))
+        except ValueError:
+            raise RuntimeError(f"Invalid SHORTEX_{key}.") from None
+    app.config["MODEL_CACHE_DIR"] = os.getenv("SHORTEX_MODEL_CACHE_DIR") or os.path.join(app.instance_path, "model_cache")
     if config:
         app.config.update(config)
+    try:
+        app.config["INFERENCE_SETTINGS"] = InferenceSettings(**{
+            field: app.config["MODEL_" + field.upper()] for field in defaults.__dataclass_fields__
+        })
+    except ValueError as exc:
+        raise RuntimeError(str(exc)) from None
     # Avoid interpolating private SQL bind values into exceptions.
     app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
         **app.config["SQLALCHEMY_ENGINE_OPTIONS"], "hide_parameters": True

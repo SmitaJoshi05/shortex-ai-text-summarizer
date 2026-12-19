@@ -9,7 +9,7 @@
 {% else %}
 <p>Guest summaries are not saved to the database.</p>
 {% endif %}
-<p>TXT (UTF-8) and PDF files only; up to 5 MB, 30 PDF pages and 50,000 characters. An uploaded file takes precedence over pasted text. Long inputs may be truncated by the current model.</p>
+<p>TXT (UTF-8) and PDF files only; up to 5 MB, 30 PDF pages and 50,000 characters. An uploaded file takes precedence over pasted text. Long documents are processed in token-sized sections within a {{ config.MODEL_MAX_INPUT_TOKENS }}-token and processing-time budget. Summaries may omit details or contain inaccuracies; review the output.</p>
 <form method="post" enctype="multipart/form-data">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <div class="workspace">
@@ -32,6 +32,9 @@
     <div>
       <label for="summary">Generated summary</label>
       <textarea id="summary" readonly>{{ summary or "" }}</textarea>
+      {% if metrics %}
+      <p role="status">Processed {{ metrics.input_tokens }} input tokens across {{ metrics.source_chunks }} section(s) in {{ "%.1f"|format(metrics.elapsed_seconds) }} seconds.</p>
+      {% endif %}
     </div>
   </div>
 </form>

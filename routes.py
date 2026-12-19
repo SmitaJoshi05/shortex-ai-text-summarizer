@@ -2,6 +2,8 @@ from flask import Blueprint, abort, current_app, redirect, render_template, requ
 
 from security import current_user, limiter, login_required
 from services.documents import extract_text_from_file
+from services.inference import (InferenceResult, InputLimit, InferenceBusy, InferenceBudgetExceeded,
+                                InferenceUnavailable)
 from services.history import RETENTION_CHOICES, delete_summaries, history_page, save_summary
 
 
@@ -52,6 +54,8 @@ def create_summary_blueprint(run_model, inference_slot):
         save = request.form.get("save_summary") == "yes"
         retention = request.form.get("retention", "30")
         user = current_user()
+        if not inference_slot.acquire(blocking=False):
+            return render_template("summarizer.html", error="Summarization is busy. Try again shortly."), 503
         try:
             if save and (user is None or retention not in RETENTION_CHOICES):
                 raise ValueError("Sign in and select a valid retention period to save a summary.")
@@ -61,19 +65,30 @@ def create_summary_blueprint(run_model, inference_slot):
                 raise ValueError("Enter text or upload a non-empty document.")
             if len(text) > current_app.config["MAX_TEXT_CHARS"]:
                 raise ValueError("Document exceeds the text limit.")
+            try:
+                result = run_model(text)
+            except InputLimit:
+                return render_template("summarizer.html", error="Document exceeds the model token limit or contains no usable text. Try a shorter document."), 400
+            except InferenceBudgetExceeded:
+                return render_template("summarizer.html", error="Document exceeded the inference budget. Try a shorter document."), 503
+            except InferenceBusy:
+                return render_template("summarizer.html", error="Summarization is busy. Try again shortly."), 503
+            except InferenceUnavailable:
+                current_app.logger.warning("Summarization model unavailable")
+                return render_template("summarizer.html", error="Summarization model is temporarily unavailable. Please try again."), 503
+            except Exception:
+                current_app.logger.warning("Summarization failed")
+                return render_template("summarizer.html", error="Summarization failed. Please try again."), 503
         except ValueError as exc:
             return render_template("summarizer.html", error=str(exc)), 400
-        if not inference_slot.acquire(blocking=False):
-            return render_template("summarizer.html", error="Summarization is busy. Try again shortly."), 503
-        try:
-            summary = run_model(text)
-        except Exception:
-            current_app.logger.warning("Summarization failed")
-            return render_template("summarizer.html", error="Summarization failed. Please try again."), 503
         finally:
             inference_slot.release()
+        metrics = result if isinstance(result, InferenceResult) else None
+        summary = metrics.text if metrics else result
+        if not isinstance(summary, str) or not summary.strip():
+            return render_template("summarizer.html", error="Summarization failed. Please try again."), 503
         if save:
             save_summary(user.id, summary, retention)
-        return render_template("summarizer.html", summary=summary, original=text, saved=save)
+        return render_template("summarizer.html", summary=summary, original=text, saved=save, metrics=metrics)
 
     return bp

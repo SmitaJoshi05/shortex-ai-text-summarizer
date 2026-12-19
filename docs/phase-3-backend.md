@@ -41,3 +41,5 @@ Migrations target SQLite (the existing configured default). PostgreSQL and other
 Run `python -m pytest -q` with the dev dependencies. Phase 2 security regressions remain in place; tests requiring saved history now explicitly opt in. Phase 3 tests exercise default non-persistence, upload privacy, retention, pagination, owner-scoped bulk deletion, rollback, database constraints, migration preservation and migration rollback.
 
 The real Pegasus inference pipeline and production Redis integration are not covered by these tests. Phase 4 remains responsible for model architecture and inference quality/performance.
+
+> Phase 4 supersedes the inference adapter and benchmark limitation in this report. See [Phase 4 model and inference improvements](phase-4-inference.md).

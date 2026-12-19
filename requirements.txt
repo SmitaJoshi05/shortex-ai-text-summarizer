@@ -1,5 +1,2 @@
 -r requirements-web.txt
-# AI compatibility and CPU installation are finalized in Phase 4.
-transformers
-torch
-sentencepiece
+-r requirements-ai.txt
