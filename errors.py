@@ -1,7 +1,9 @@
 from flask import render_template, request
 from flask_wtf.csrf import CSRFError
 from sqlalchemy.exc import SQLAlchemyError
-from werkzeug.exceptions import HTTPException
+from redis.exceptions import RedisError
+from limits.errors import StorageError
+from werkzeug.exceptions import HTTPException, SecurityError
 from db import db
 
 
@@ -23,9 +25,21 @@ def register_handlers(app):
             response.headers["Strict-Transport-Security"] = "max-age=31536000"
         return response
 
+    @app.errorhandler(SecurityError)
+    def invalid_host(_error):
+        # Routing may be unavailable for a rejected Host header. Do not render
+        # templates or call url_for using the untrusted request.
+        return "Invalid request.", 400
+
     @app.errorhandler(CSRFError)
     def csrf_error(_error):
         return render_template("error.html", message="Form expired or invalid. Reload the page and try again."), 400
+
+    @app.errorhandler(RedisError)
+    @app.errorhandler(StorageError)
+    def rate_limit_storage_error(_error):
+        app.logger.warning("Rate limit storage unavailable")
+        return "Service is temporarily unavailable. Please try again.", 503
 
     @app.errorhandler(SQLAlchemyError)
     def database_error(_error):

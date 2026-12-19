@@ -40,3 +40,6 @@ Thumbs.db
 
 # Optional browser smoke-test dependency
 node_modules/
+
+# Deployment signing secret (mounted as a Compose secret)
+.secrets/

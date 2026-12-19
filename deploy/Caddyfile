@@ -1,0 +1,9 @@
+{$SHORTEX_HOST:localhost} {
+	# Caddy terminates TLS and sets the forwarding headers. Incoming
+	# X-Forwarded-* headers from untrusted clients are not trusted.
+	reverse_proxy web:8000 {
+		transport http {
+			response_header_timeout 370s
+		}
+	}
+}

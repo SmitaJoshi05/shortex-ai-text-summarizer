@@ -4,6 +4,7 @@ import threading
 from pathlib import Path
 
 from flask import Flask, current_app
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from auth import auth_bp, register_reset_command
 from config import configure
@@ -14,6 +15,7 @@ from model import create_summarizer
 from services.model_commands import register_model_commands
 from security import csrf, current_user, limiter
 from services.history import register_retention_command
+from services.health import register_health_routes
 
 # Process-wide guard also bounds document parsing before generation.
 inference_slot = threading.BoundedSemaphore(1)
@@ -33,6 +35,9 @@ class PrivacyFlask(Flask):
 def create_app(config=None):
     app = PrivacyFlask(__name__)
     configure(app, config)
+    if app.config["SHORTEX_TRUST_PROXY"] == "1":
+        # Only enable behind exactly one trusted proxy on an isolated network.
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
     # Parser diagnostics may contain fragments of user documents. Keep raw
     # third-party PDF diagnostics out of application log aggregation.
     pdf_logger = logging.getLogger("pypdf")
@@ -53,6 +58,7 @@ def create_app(config=None):
     register_retention_command(app)
     register_model_commands(app)
     register_handlers(app)
+    register_health_routes(app)
     app.context_processor(lambda: {"signed_in": current_user() is not None})
     return app
 

@@ -1,0 +1,109 @@
+name: CI and security
+
+on:
+  push:
+    branches: [main, "enhancement/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests-and-security:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      SHORTEX_TEST_REDIS_URL: redis://127.0.0.1:6379/15
+      PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install pinned CPU runtime and security tooling
+        run: |
+          python -m pip install torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements-production.txt -r requirements-security.txt
+          python -m pip check
+      - name: Run regression and Redis integration tests with coverage gate
+        run: |
+          python -m coverage run --branch --include="$PWD/*" --omit="$PWD/tests/*,$PWD/scripts/*" -m pytest -q
+          python -m coverage report --fail-under=85
+      - name: Exercise two production Gunicorn workers sharing Redis
+        run: python scripts/smoke_runtime.py
+      - name: Static security analysis
+        run: python -m bandit -r app.py auth.py config.py db.py errors.py migrations.py model.py routes.py security.py services gunicorn.conf.py
+      - name: Dependency advisory scan
+        run: |
+          python -m pip_audit --progress-spinner off
+          # CPU wheels carry a local +cpu suffix; audit their public base version too.
+          grep '^torch==' requirements-ai.txt > "${RUNNER_TEMP}/torch-audit.txt"
+          python -m pip_audit -r "${RUNNER_TEMP}/torch-audit.txt" --no-deps --disable-pip --progress-spinner off
+
+  container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      SHORTEX_HOST: localhost
+      SHORTEX_HTTP_BIND: 127.0.0.1
+      SHORTEX_HTTPS_BIND: 127.0.0.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Generate disposable Compose signing secret
+        run: |
+          mkdir -m 700 .secrets
+          python3 -c 'import secrets; print(secrets.token_urlsafe(48))' > .secrets/shortex_secret
+          chmod 444 .secrets/shortex_secret
+      - name: Validate Compose and build fresh CPU image
+        run: |
+          docker compose --profile prepare config --quiet
+          docker compose build --pull web
+          docker compose pull redis proxy
+      - name: Start isolated Compose stack
+        run: docker compose up -d --wait --wait-timeout 120 redis web proxy
+      - name: Verify non-root user, internal Redis and HTTPS
+        run: |
+          docker compose exec -T web python -c 'import os; from redis import Redis; assert os.getuid() == 10001; assert Redis(host="redis").ping()'
+          docker compose exec -T proxy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          # Trust the disposable local CA only in this smoke test.
+          for i in $(seq 1 15); do
+            if docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt "${RUNNER_TEMP}/shortex-root.crt"; then break; fi
+            sleep 2
+          done
+          curl --fail --retry 8 --retry-connrefused --cacert "${RUNNER_TEMP}/shortex-root.crt" https://localhost/healthz
+          # No full checkpoint is downloaded for CI; readiness must be 503.
+          test "$(curl --silent --show-error --cacert "${RUNNER_TEMP}/shortex-root.crt" -o /dev/null -w '%{http_code}' https://localhost/readyz)" = 503
+      - name: Scan built and infrastructure images
+        run: |
+          archive="${RUNNER_TEMP}/trivy_0.77.0_Linux-64bit.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz -o "$archive"
+          echo "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  $archive" | sha256sum -c -
+          tar -xzf "$archive" -C "${RUNNER_TEMP}" trivy
+          for image in shortex:local redis:8-alpine caddy:2-alpine; do
+            # Report all high/critical issues; fail the gate on fixable ones.
+            "${RUNNER_TEMP}/trivy" image --scanners vuln --severity HIGH,CRITICAL --exit-code 0 --timeout 10m "$image"
+            "${RUNNER_TEMP}/trivy" image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --timeout 10m "$image"
+          done
+      - name: Stop disposable stack and delete test data
+        if: always()
+        run: docker compose down --volumes --remove-orphans
