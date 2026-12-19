@@ -1,13 +1,36 @@
 {% extends "base.html" %}
-{% block title %}Shortex — AI Text Summarizer{% endblock %}
+{% block title %}Shortex — AI Document Summarization{% endblock %}
 {% block content %}
 <section class="hero">
-  <div>
-    <h1>Shorten your text with Shortex</h1>
-    <p>Generate AI summaries from pasted text or a TXT or PDF document. Review AI outputs for accuracy before relying on them.</p>
-    <a class="button" href="{{ url_for('summaries.summarize') }}">Try Shortex</a>
+  <div class="hero-copy">
+    <p class="eyebrow"><span class="status-dot"></span> Document summarization</p>
+    <h1>Less reading.<br>More <em>understanding.</em></h1>
+    <p class="lede">Turn articles, reports and documents into concise summaries with Shortex. Paste text or upload a PDF or TXT file, select a length, and get straight to the key points.</p>
+    <div class="actions">
+      <a class="button large" href="{{ url_for('summaries.summarize') }}">Start summarizing <span aria-hidden="true">↗</span></a>
+      <a class="button secondary large" href="{{ url_for('summaries.dashboard' if signed_in else 'auth.signup') }}">{{ 'View history' if signed_in else 'Create an account' }}</a>
+    </div>
+    <p class="quiet">No account required to summarize. Save to history only if you choose.</p>
   </div>
-  <img class="hero-image" src="{{ url_for('static', filename='images/sum.png') }}" alt="Document illustration">
+  <div class="hero-example" aria-label="Illustrative example of a document and its summary">
+    <div class="example-toolbar"><span class="example-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Example workspace</span><span class="example-label">Illustrative</span></div>
+    <div class="example-content">
+      <div class="example-source">
+        <span class="section-label">SOURCE DOCUMENT</span>
+        <h2>Library sustainability report</h2>
+        <p>The city library installed rooftop solar panels in spring. Staff tracked electricity use throughout the year and presented the findings to the council. The project reduced electricity purchased from the grid and inspired further energy-saving improvements.</p>
+      </div>
+      <div class="example-divider" aria-hidden="true"><span>↓</span></div>
+      <div class="example-result">
+        <span class="section-label">ILLUSTRATIVE SUMMARY</span>
+        <p>The city library reduced grid electricity usage after installing solar panels and identified further energy-saving opportunities.</p>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="features" aria-label="How Shortex works">
+  <article><div class="feature-glyph" aria-hidden="true">Aa</div><h2>Bring your own text</h2><p>Paste content or upload a UTF-8 TXT or PDF document. Long inputs are processed in sections within configured limits.</p></article>
+  <article><div class="feature-glyph" aria-hidden="true">≋</div><h2>Review and export</h2><p>Choose a length preference, see text reduction and processing metrics, then copy or download the generated summary.</p></article>
+  <article><div class="feature-glyph" aria-hidden="true">✓</div><h2>Choose what to keep</h2><p>Summaries are transient by default. Sign in to opt into a saved history with retention and deletion controls.</p></article>
 </section>
 {% endblock %}
-

@@ -1,42 +1,73 @@
 {% extends "base.html" %}
 {% block title %}Summarize text — Shortex{% endblock %}
 {% block content %}
-<h1>Summarize your text</h1>
-{% if saved %}<p role="status">Summary saved to your history.</p>{% endif %}
-{% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}
-{% if signed_in %}
-<p>Nothing is saved unless you choose to save the generated summary. New original text and uploads are not stored in history. Avoid submitting confidential information.</p>
-{% else %}
-<p>Guest summaries are not saved to the database.</p>
-{% endif %}
-<p>TXT (UTF-8) and PDF files only; up to 5 MB, 30 PDF pages and 50,000 characters. An uploaded file takes precedence over pasted text. Long documents are processed in token-sized sections within a {{ config.MODEL_MAX_INPUT_TOKENS }}-token and processing-time budget. Summaries may omit details or contain inaccuracies; review the output.</p>
-<form method="post" enctype="multipart/form-data">
+<div class="page-heading">
+  <div><p class="eyebrow">Workspace</p><h1>Summarize your text</h1><p>Find the key points in your document.</p></div>
+  {% if signed_in %}<a class="button secondary" href="{{ url_for('summaries.dashboard') }}">View history</a>{% endif %}
+</div>
+{% if saved %}<p role="status" class="notice success">Summary saved to your history.</p>{% endif %}
+{% if error %}<p role="alert" class="notice error">{{ error }}</p>{% endif %}
+<form method="post" enctype="multipart/form-data" id="summarize-form">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <div class="workspace">
-    <div>
-      <label for="text">Original text</label>
-      <textarea id="text" name="text" maxlength="50000">{{ original or "" }}</textarea>
-      <label for="file">Upload a document</label>
-      <input id="file" type="file" name="file" accept=".txt,.pdf">
+    <section class="panel editor-panel" aria-labelledby="input-heading">
+      <div class="panel-heading"><h2 id="input-heading">Original text</h2><button type="button" class="text-button" id="clear-input" hidden>Clear</button></div>
+      <label class="sr-only" for="text">Original text</label>
+      <textarea id="text" name="text" maxlength="{{ config.MAX_TEXT_CHARS }}" placeholder="Paste your article, report or notes here…" aria-describedby="input-count upload-help">{{ original or "" }}</textarea>
+      <p id="input-count" class="count-line" data-limit="{{ config.MAX_TEXT_CHARS }}">{{ (original or '').split()|length }} words · {{ (original or '')|length }} / {{ config.MAX_TEXT_CHARS }} characters</p>
+      <div class="upload-box">
+        <label for="file">Or upload a document</label>
+        <input id="file" type="file" name="file" accept=".txt,.pdf" aria-describedby="upload-help">
+        <p id="upload-help" class="help">UTF-8 TXT or PDF, up to {{ config.MAX_UPLOAD_BYTES // (1024*1024) }} MB and {{ config.MAX_PDF_PAGES }} PDF pages. An uploaded file takes precedence over pasted text.</p>
+      </div>
+      <fieldset class="length-fieldset">
+        <legend>Summary length</legend>
+        <div class="length-options">
+          {% for value, option in length_options.items() %}
+          <label class="length-option"><input type="radio" name="length" value="{{ value }}" {% if selected_length == value %}checked{% endif %}><span><strong>{{ option[0] }}</strong><small>Up to {{ option[1] }} tokens</small></span></label>
+          {% endfor %}
+        </div>
+        <p class="help">Length is an upper limit, not a guaranteed output size.</p>
+      </fieldset>
       {% if signed_in %}
-      <label><input type="checkbox" name="save_summary" value="yes"> Save generated summary to history</label>
-      <label for="retention">Keep saved summary for</label>
-      <select id="retention" name="retention">
-        <option value="30">30 days</option>
-        <option value="90">90 days</option>
-        <option value="forever">Until I delete it</option>
-      </select>
+      <div class="storage-box">
+        <label class="check-label"><input type="checkbox" name="save_summary" value="yes"> Save the generated summary to history</label>
+        <label for="retention">Keep saved summary for</label>
+        <select id="retention" name="retention"><option value="30">30 days</option><option value="90">90 days</option><option value="forever">Until I delete it</option></select>
+        <p class="help">Saving is optional. Original text is not stored.</p>
+      </div>
+      {% else %}
+      <p class="privacy-note"><strong>Guest mode.</strong> Your summary is not saved to the database. <a href="{{ url_for('auth.login') }}">Log in</a> for optional history.</p>
       {% endif %}
-      <button type="submit">Summarize</button>
-    </div>
-    <div>
-      <label for="summary">Generated summary</label>
-      <textarea id="summary" readonly>{{ summary or "" }}</textarea>
-      {% if metrics %}
-      <p role="status">Processed {{ metrics.input_tokens }} input tokens across {{ metrics.source_chunks }} section(s) in {{ "%.1f"|format(metrics.elapsed_seconds) }} seconds.</p>
+      <button type="submit" class="button full" id="generate-button">Generate summary <span aria-hidden="true">→</span></button>
+      <p id="generation-status" class="notice" role="status" hidden></p>
+    </section>
+    <section class="panel output-panel" aria-labelledby="output-heading">
+      <div class="panel-heading"><h2 id="output-heading">Generated summary</h2><span class="model-label">PEGASUS</span></div>
+      {% if summary %}
+      <label class="sr-only" for="summary">Generated summary</label>
+      <textarea id="summary" readonly data-export="{{ summary|tojson|forceescape }}">{{ summary }}</textarea>
+      <div class="actions export-actions">
+        <button class="button secondary" type="button" data-copy="summary" hidden>Copy text</button>
+        <button class="button secondary" type="button" data-download="summary" data-filename="shortex-summary.txt" hidden>Download TXT</button>
+        <span class="help" role="status" id="export-status"></span>
+      </div>
+      <noscript><p class="help">Select and copy the output manually, or enable JavaScript for TXT download.</p></noscript>
+      {% else %}
+      <div class="output-empty"><div class="empty-icon" aria-hidden="true">≋</div><h3>Your summary will appear here</h3><p>Add a document or paste text, choose a length, and generate a summary.</p></div>
       {% endif %}
-    </div>
+      {% if stats %}
+      <div class="metrics" aria-label="Summary metrics">
+        <div><span>Original words</span><strong>{{ stats.source_words }}</strong></div>
+        <div><span>Summary words</span><strong>{{ stats.summary_words }}</strong></div>
+        <div><span>{{ 'Character reduction' if stats.reduction >= 0 else 'Character increase' }}</span><strong>{{ "%.1f"|format(stats.reduction|abs) }}%</strong></div>
+        {% if metrics %}<div><span>Processing time</span><strong>{{ "%.1f"|format(metrics.elapsed_seconds) }}s</strong></div>{% endif %}
+      </div>
+      <p class="help">{{ stats.source_chars }} → {{ stats.summary_chars }} characters.{% if metrics %} Processed {{ metrics.input_tokens }} input tokens across {{ metrics.source_chunks }} section(s) in {{ "%.1f"|format(metrics.elapsed_seconds) }} seconds.{% endif %}</p>
+      <details class="integrity"><summary>SHA-256 text fingerprints</summary><p class="help">Fingerprints identify the extracted input and exact UTF-8 summary text. They do not prove accuracy, source authenticity, or encryption.</p><dl><dt>Extracted input</dt><dd><code>{{ stats.source_digest }}</code></dd><dt>Generated summary</dt><dd><code>{{ stats.summary_digest }}</code></dd></dl></details>
+      {% endif %}
+      <p class="output-note">AI output can omit or misstate details. Review it before relying on it. Local model processing is limited to {{ config.MODEL_MAX_INPUT_TOKENS }} input tokens and a processing budget.</p>
+    </section>
   </div>
 </form>
 {% endblock %}
-

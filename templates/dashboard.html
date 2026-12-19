@@ -1,47 +1,41 @@
 {% extends "base.html" %}
 {% block title %}Summary history — Shortex{% endblock %}
 {% block content %}
-<h1>Your summary history</h1>
-<p>New saved items contain summaries only. Older saved items may still contain original text. Expired items disappear from history and are purged by scheduled maintenance.</p>
-<form method="get">
-  <label for="order">Sort by</label>
-  <select id="order" name="order">
-    <option value="newest" {% if order == 'newest' %}selected{% endif %}>Newest first</option>
-    <option value="oldest" {% if order == 'oldest' %}selected{% endif %}>Oldest first</option>
-  </select>
-  <button type="submit">Sort</button>
-</form>
-{% if summaries %}
-<div class="table-wrap">
-  <table>
-    <thead><tr><th>Saved (UTC)</th><th>Legacy original</th><th>Summary</th><th>Expires (UTC)</th><th>Actions</th></tr></thead>
-    <tbody>
+<div class="page-heading"><div><p class="eyebrow">Your library</p><h1>Your summary history</h1><p>Find, review, export or delete summaries you chose to save.</p></div><a class="button" href="{{ url_for('summaries.summarize') }}">New summary <span aria-hidden="true">+</span></a></div>
+<section class="panel history-panel" aria-label="Saved summaries">
+  <form method="post" class="history-filters">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div><label for="search">Search saved summaries</label><input type="search" id="search" name="search" maxlength="100" value="{{ search }}" placeholder="Search summary text"></div>
+    <div><label for="order">Sort by</label><select id="order" name="order"><option value="newest" {% if order == 'newest' %}selected{% endif %}>Newest first</option><option value="oldest" {% if order == 'oldest' %}selected{% endif %}>Oldest first</option></select></div>
+    <button type="submit" class="button secondary">Apply</button>
+    {% if search %}<a class="button secondary" href="{{ url_for('summaries.dashboard', order=order) }}">Clear search</a>{% endif %}
+  </form>
+  <p class="results-count">{{ pagination.total }} {{ 'matching' if search else 'saved' }} {{ 'summary' if pagination.total == 1 else 'summaries' }}</p>
+  {% if summaries %}
+  <div class="history-list">
     {% for summary in summaries %}
-      <tr>
-        <td>{{ summary.created_at|utc_time }}</td>
-        <td>{% if summary.text %}<details><summary>View original</summary>{{ summary.text }}</details>{% else %}Not stored{% endif %}</td>
-        <td><details><summary>{{ summary.summary[:100] }}{% if summary.summary|length > 100 %}…{% endif %}</summary>{{ summary.summary }}</details></td>
-        <td>{{ summary.expires_at|utc_time if summary.expires_at else "Until deleted" }}</td>
-        <td>
-          <form method="post" action="{{ url_for('summaries.delete_summary', summary_id=summary.id) }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="danger">Delete</button>
-          </form>
-        </td>
-      </tr>
+    <article class="history-item">
+      <div class="history-item-main"><p class="section-label">{{ summary.created_at|utc_time }}</p><h2><a href="{{ url_for('summaries.summary_detail', summary_id=summary.id) }}">{{ summary.summary[:100] }}{% if summary.summary|length > 100 %}…{% endif %}</a></h2>
+      <p class="help">Expires: {{ summary.expires_at|utc_time if summary.expires_at else "Until deleted" }}{% if summary.text %} · Legacy original available{% endif %}</p></div>
+      <div class="actions"><a class="button secondary small" href="{{ url_for('summaries.summary_detail', summary_id=summary.id) }}">View</a><a class="button secondary small" href="{{ url_for('summaries.download_summary', summary_id=summary.id) }}">Download TXT</a></div>
+    </article>
     {% endfor %}
-    </tbody>
-  </table>
-</div>
-<nav aria-label="History pages">
-  {% if pagination.has_prev %}<a href="{{ url_for('summaries.dashboard', page=pagination.prev_num, order=order) }}">Previous</a>{% endif %}
-  <span>Page {{ pagination.page }} of {{ pagination.pages }}</span>
-  {% if pagination.has_next %}<a href="{{ url_for('summaries.dashboard', page=pagination.next_num, order=order) }}">Next</a>{% endif %}
-</nav>
-{% else %}<p>No saved summaries. <a href="{{ url_for('summaries.summarize') }}">Create a summary.</a></p>{% endif %}
-<form method="post" action="{{ url_for('summaries.delete_history') }}">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <label><input type="checkbox" name="confirm" value="yes" required> Confirm deletion of all my saved summaries, including expired items.</label>
-  <button type="submit" class="danger">Delete all history</button>
-</form>
+  </div>
+  <nav class="pagination" aria-label="History pages">
+    {% for direction, target, available in [('Previous', pagination.prev_num, pagination.has_prev), ('Next', pagination.next_num, pagination.has_next)] %}
+    {% if direction == 'Next' %}<span>Page {{ pagination.page }} of {{ pagination.pages }}</span>{% endif %}
+    {% if available %}
+      {% if search %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="search" value="{{ search }}"><input type="hidden" name="order" value="{{ order }}"><input type="hidden" name="page" value="{{ target }}"><button class="button secondary small" type="submit">{{ direction }}</button></form>
+      {% else %}<a class="button secondary small" href="{{ url_for('summaries.dashboard', page=target, order=order) }}">{{ direction }}</a>{% endif %}
+    {% endif %}
+    {% endfor %}
+  </nav>
+  {% else %}
+  <div class="history-empty"><div class="empty-icon" aria-hidden="true">≋</div><h2>{{ 'No matching summaries' if search else 'No saved summaries' }}</h2><p>{{ 'Try a different search.' if search else 'Summarize a document and select Save to history to keep the result here.' }}</p><a class="button secondary" href="{{ url_for('summaries.dashboard' if search else 'summaries.summarize') }}">{{ 'Clear search' if search else 'Create a summary' }}</a></div>
+  {% endif %}
+</section>
+<section class="panel history-privacy">
+  <div><h2>Privacy &amp; retention</h2><p>New saved items contain summaries only. Older items may contain original text. Expired items disappear from history and are purged by scheduled maintenance.</p></div>
+  <details><summary class="danger-text">Delete all history</summary><p>This permanently removes your saved summaries from the live database, including expired items.</p><form method="post" action="{{ url_for('summaries.delete_history') }}" class="stack"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label class="check-label"><input type="checkbox" name="confirm" value="yes" required> Confirm deletion of all my saved summaries</label><button type="submit" class="button danger">Delete all history</button></form></details>
+</section>
 {% endblock %}

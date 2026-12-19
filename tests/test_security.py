@@ -196,9 +196,9 @@ def test_owner_only_summary_access(app, client):
     signup(other, "test-b@example.com")
     assert b"Synthetic summary" not in other.get("/dashboard").data
     assert b"Synthetic summary" in client.get("/dashboard").data
-    assert post(other, f"/delete_summary/{sid}", csrf_path="/dashboard").status_code == 404
-    assert post(other, "/delete_summary/999999", csrf_path="/dashboard").status_code == 404
-    assert post(client, f"/delete_summary/{sid}", csrf_path="/dashboard").status_code == 302
+    assert post(other, f"/delete_summary/{sid}", {"confirm": "yes"}, csrf_path="/dashboard").status_code == 404
+    assert post(other, "/delete_summary/999999", {"confirm": "yes"}, csrf_path="/dashboard").status_code == 404
+    assert post(client, f"/delete_summary/{sid}", {"confirm": "yes"}, csrf_path="/dashboard").status_code == 302
     with app.app_context():
         assert Summary.query.count() == 0
 

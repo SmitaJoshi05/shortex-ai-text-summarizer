@@ -144,3 +144,5 @@ encoder/decoder sinusoidal positional embeddings (the Transformers Pegasus
 implementation deterministically initializes these fixed, non-trainable
 tables) and the generation library noted the equivalent zero minimum-length
 settings. Both runs succeeded. No custom training was performed.
+
+> Phase 5 adds optional per-request final output caps. The benchmark command preserves the full configured cap; see [Phase 5 frontend](phase-5-frontend.md).

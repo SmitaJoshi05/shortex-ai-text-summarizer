@@ -17,11 +17,17 @@ def save_summary(user_id, summary, retention):
     db.session.commit()
 
 
-def history_page(user_id, page, per_page, order):
-    query = Summary.query.filter(
+def visible_history(user_id):
+    return Summary.query.filter(
         Summary.user_id == user_id,
         or_(Summary.expires_at.is_(None), Summary.expires_at > int(time.time())),
     )
+
+
+def history_page(user_id, page, per_page, order, search=""):
+    query = visible_history(user_id)
+    if search:
+        query = query.filter(Summary.summary.icontains(search, autoescape=True))
     # Legacy dates remain unknown; they sort last in either direction.
     if order == "oldest":
         query = query.order_by(Summary.created_at.asc().nulls_last(), Summary.id.asc())

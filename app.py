@@ -18,8 +18,8 @@ from services.history import register_retention_command
 inference_slot = threading.BoundedSemaphore(1)
 
 
-def summarize_text(text):
-    return current_app.extensions["shortex_summarizer"].summarize(text)
+def summarize_text(text, length="medium"):
+    return current_app.extensions["shortex_summarizer"].summarize(text, length=length)
 
 
 class PrivacyFlask(Flask):
@@ -40,7 +40,8 @@ def create_app(config=None):
     csrf.init_app(app)
     limiter.init_app(app)
     app.register_blueprint(auth_bp)
-    app.register_blueprint(create_summary_blueprint(lambda text: summarize_text(text), inference_slot))
+    app.register_blueprint(create_summary_blueprint(lambda text, length="medium": summarize_text(text) if length == "medium"
+                                                          else summarize_text(text, length=length), inference_slot))
     register_reset_command(app)
     register_retention_command(app)
     register_model_commands(app)

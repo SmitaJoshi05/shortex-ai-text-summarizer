@@ -63,7 +63,7 @@ class PegasusBackend:
             text, add_special_tokens=False, truncation=False, verbose=False,
         )
 
-    def generate(self, ids, remaining_seconds):
+    def generate(self, ids, remaining_seconds, *, max_new_tokens=None):
         if not ids or len(ids) > self.input_capacity:
             raise ValueError("Invalid generation window")
         prepared = self.tokenizer.build_inputs_with_special_tokens(ids)
@@ -72,8 +72,8 @@ class PegasusBackend:
         with self.torch.inference_mode():
             output = self.model.generate(
                 input_ids=tensor, attention_mask=mask, do_sample=False,
-                num_beams=self.settings.num_beams, max_new_tokens=self.settings.max_new_tokens,
-                min_length=0, min_new_tokens=0, max_time=remaining_seconds,
+                num_beams=self.settings.num_beams, max_new_tokens=max_new_tokens if max_new_tokens is not None else self.settings.max_new_tokens,
+                min_new_tokens=0, max_time=remaining_seconds,
             )
         return self.tokenizer.decode(output[0], skip_special_tokens=True,
                                      clean_up_tokenization_spaces=True)

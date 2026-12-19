@@ -60,3 +60,5 @@ def test_real_tiny_pegasus_cpu_generation(tmp_path):
     assert backend.input_capacity == 63
     result = backend.generate(ids, 5)
     assert isinstance(result, str) and "solar" in result
+    shorter = backend.generate(ids, 5, max_new_tokens=4)
+    assert "solar" in shorter and len(backend.encode(shorter)) <= 4

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Saved summary — Shortex{% endblock %}
+{% block content %}
+<a class="back-link" href="{{ url_for('summaries.dashboard') }}">← Back to history</a>
+<div class="page-heading"><div><p class="eyebrow">Saved summary</p><h1>Summary details</h1><p>{{ "Saved " ~ (item.created_at|utc_time) if item.created_at else "Saved date unknown" }} · {{ "Expires " ~ (item.expires_at|utc_time) if item.expires_at else "Until deleted" }}</p></div><a class="button secondary" href="{{ url_for('summaries.download_summary', summary_id=item.id) }}">Download TXT</a></div>
+<section class="panel detail-panel">
+  <h2>Generated summary</h2><label class="sr-only" for="summary">Generated summary</label><textarea id="summary" readonly data-export="{{ item.summary|tojson|forceescape }}">{{ item.summary }}</textarea>
+  <div class="actions"><button type="button" class="button secondary" data-copy="summary" hidden>Copy text</button><span id="export-status" role="status" class="help"></span></div>
+  <details class="integrity"><summary>SHA-256 text fingerprint</summary><p class="help">Computed from the current saved UTF-8 summary. It does not certify accuracy or authenticity.</p><code>{{ digest }}</code></details>
+  {% if item.text %}<details class="integrity"><summary>View legacy original text</summary><p class="legacy-text">{{ item.text }}</p></details>{% endif %}
+</section>
+<section class="panel history-privacy"><div><h2>Delete this summary</h2><p>Removing this item deletes the live saved summary and its legacy original, if present.</p></div><form method="post" action="{{ url_for('summaries.delete_summary', summary_id=item.id) }}" class="stack"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label class="check-label"><input type="checkbox" name="confirm" value="yes" required> Confirm deletion of this summary</label><button type="submit" class="button danger">Delete summary</button></form></section>
+{% endblock %}

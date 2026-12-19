@@ -37,3 +37,6 @@ model_cache/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Optional browser smoke-test dependency
+node_modules/

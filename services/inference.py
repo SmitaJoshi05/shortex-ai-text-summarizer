@@ -55,6 +55,16 @@ class InferenceResult:
     elapsed_seconds: float
 
 
+LENGTH_CHOICES = {"short": "Short", "medium": "Medium", "long": "Long"}
+
+
+def length_cap(max_tokens, length):
+    """The selected final-output cap never exceeds the operator's budget."""
+    if length not in LENGTH_CHOICES:
+        raise ValueError("Select a valid summary length.")
+    return max(1, max_tokens * {"short": 1, "medium": 2, "long": 3}[length] // 3)
+
+
 class Summarizer:
     """One lazy-loaded backend per service and one active call at a time."""
 
@@ -77,7 +87,8 @@ class Summarizer:
                 raise InferenceUnavailable("Model temporarily unavailable") from None
         return self._backend
 
-    def summarize(self, text):
+    def summarize(self, text, length="long"):
+        final_cap = length_cap(self.settings.max_new_tokens, length)
         if not self._lock.acquire(blocking=False):
             raise InferenceBusy("Inference already running")
         start = self._clock()
@@ -102,13 +113,14 @@ class Summarizer:
             if source_chunks > self.settings.max_calls:
                 raise InferenceBudgetExceeded("Input needs too many generation calls")
 
-            def generate(ids):
+            def generate(ids, cap=None):
                 nonlocal calls
                 remaining = deadline - self._clock()
                 if calls >= self.settings.max_calls or remaining <= 0:
                     raise InferenceBudgetExceeded("Inference budget exhausted")
                 calls += 1
-                result = backend.generate(ids, remaining)
+                result = (backend.generate(ids, remaining) if cap is None or cap == self.settings.max_new_tokens
+                          else backend.generate(ids, remaining, max_new_tokens=cap))
                 if self._clock() >= deadline:
                     raise InferenceBudgetExceeded("Inference budget exhausted")
                 if not isinstance(result, str) or not result.strip():
@@ -117,7 +129,7 @@ class Summarizer:
 
             while True:
                 if len(tokens) <= size:
-                    final = generate(tokens)
+                    final = generate(tokens, final_cap)
                     return InferenceResult(final, token_count, source_chunks, calls, self._clock() - start)
                 parts = [generate(tokens[i:i + size]) for i in range(0, len(tokens), size)]
                 reduced = backend.encode("\n".join(parts))
