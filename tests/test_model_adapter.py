@@ -10,7 +10,7 @@ from services.inference import InferenceSettings
 
 
 def test_snapshot_is_pinned_local_by_default_and_checks_hash(tmp_path, monkeypatch):
-    weights = tmp_path / "pytorch_model.bin"
+    weights = tmp_path / "model.safetensors"
     weights.write_bytes(b"synthetic test weights")
     metadata = tmp_path / "config.json"
     metadata.write_bytes(b"synthetic config")
@@ -56,8 +56,6 @@ def test_real_tiny_pegasus_cpu_generation(tmp_path):
     tiny = PegasusForConditionalGeneration(config)
     tiny.generation_config.forced_bos_token_id = 3
     tiny.save_pretrained(tmp_path)
-    # Transformers 5 saves safetensors; emulate the pinned legacy checkpoint.
-    torch.save(tiny.state_dict(), tmp_path / "pytorch_model.bin")
     backend = model.PegasusBackend(tmp_path, InferenceSettings(max_new_tokens=16, num_beams=1))
     assert backend.model.training is False
     assert next(backend.model.parameters()).device.type == "cpu"
@@ -68,3 +66,8 @@ def test_real_tiny_pegasus_cpu_generation(tmp_path):
     assert isinstance(result, str) and "solar" in result
     shorter = backend.generate(ids, 5, max_new_tokens=4)
     assert "solar" in shorter and len(backend.encode(shorter)) <= 4
+
+    # Even a local legacy checkpoint must not be loaded as a fallback.
+    (tmp_path / "model.safetensors").rename(tmp_path / "pytorch_model.bin")
+    with pytest.raises(OSError):
+        model.PegasusBackend(tmp_path, InferenceSettings(max_new_tokens=16, num_beams=1))

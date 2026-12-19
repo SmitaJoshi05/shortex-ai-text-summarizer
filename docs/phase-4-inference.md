@@ -151,3 +151,5 @@ settings. Both runs succeeded. No custom training was performed.
 > selected model artifacts, not just weights. The Phase 4 timings are
 > historical measurements on the earlier runtime. See
 > [Phase 6 validation](phase-6-security-validation.md).
+
+> Phase 8 replaces the legacy checkpoint with a pinned SafeTensors conversion from the model repository's open conversion-bot PR 18. Re-run prepare-model with the new release; the legacy revision is historical only. See [release validation](phase-8-release.md).

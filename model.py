@@ -5,11 +5,15 @@ from pathlib import Path
 from services.inference import InferenceSettings, Summarizer
 
 MODEL_ID = "google/pegasus-xsum"
-MODEL_REVISION = "8d8ffc158a3bee9fbb03afacdfc347c823c5ec8b"
-MODEL_WEIGHTS_SHA256 = "f19169fbf6d5bf3b3c713cb933e40a5fa22ffdb6e0d7628309e2deabc5978e59"
+# The upstream weights are legacy pickle. Use the immutable SafeTensors
+# conversion from the model repository's Hugging Face conversion-bot PR 18.
+# All six tokenizer/config blobs are identical to the upstream revision.
+UPSTREAM_MODEL_REVISION = "8d8ffc158a3bee9fbb03afacdfc347c823c5ec8b"
+MODEL_REVISION = "1eca781d492142269d5309ac0609e57374a22fcf"
+MODEL_WEIGHTS_SHA256 = "ccc76e00b60145e96296e333de37018b4cdf2d8416da27f534f064abf5368c0b"
 # Pinned metadata and LFS weights are verified before any local model loading.
 MODEL_FILE_HASHES = {
-    "pytorch_model.bin": MODEL_WEIGHTS_SHA256,
+    "model.safetensors": MODEL_WEIGHTS_SHA256,
     "config.json": "c82545efd1e8fe9039ca7b1910b988e47645b49809e9d09567ffd8e4c3b82336",
     "generation_config.json": "e41d22e38d7d9b7d0bf472f116c734b623ce6e214320c1ecd811973b19db7a9c",
     "special_tokens_map.json": "09059cedc26bc46bc09a52f05b92d4922e11917e87f3b92059bb1a63a59ab2c4",
@@ -57,7 +61,7 @@ class PegasusBackend:
             str(snapshot), use_fast=True, local_files_only=True, trust_remote_code=False,
         )
         self.model = PegasusForConditionalGeneration.from_pretrained(  # nosec B615
-            str(snapshot), local_files_only=True, weights_only=True, use_safetensors=False,
+            str(snapshot), local_files_only=True, weights_only=True, use_safetensors=True,
         )
         self.model.to("cpu")
         self.model.eval()

@@ -115,3 +115,5 @@ The security module reached 99%, summary routes 97%, and history service
 for the 66 runtime environment packages; no unsatisfied requirements were
 found. Coverage is a measure of execution, not proof of correct security
 behavior.
+
+> Phase 8 discovered the full legacy checkpoint is incompatible with PyTorch 2.16's weights-only mode. The adapter now requires a pinned SafeTensors checkpoint instead, without enabling unsafe deserialization. See [release validation](phase-8-release.md).
