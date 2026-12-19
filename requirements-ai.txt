@@ -2,4 +2,4 @@
 # before installing this file (see docs/phase-4-inference.md).
 torch==2.16.0
 transformers==5.27.1
-sentencepiece==0.2.1
+sentencepiece==0.2.3
