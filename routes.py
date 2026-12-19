@@ -1,8 +1,8 @@
 from io import BytesIO
 
-from flask import Blueprint, abort, current_app, redirect, render_template, request, send_file, url_for
+from flask import Blueprint, abort, current_app, redirect, render_template, request, send_file, session, url_for
 
-from security import current_user, limiter, login_required
+from security import current_user, digest, limiter, login_required
 from services.documents import extract_text_from_file
 from services.inference import (InferenceResult, InputLimit, InferenceBusy, InferenceBudgetExceeded,
                                 InferenceUnavailable, LENGTH_CHOICES, length_cap)
@@ -79,6 +79,8 @@ def create_summary_blueprint(run_model, inference_slot):
         save = request.form.get("save_summary") == "yes"
         retention = request.form.get("retention", "30")
         user = current_user()
+        user_id = user.id if user else None
+        token_digest = digest(session["auth_token"]) if user else None
         length = request.form.get("length", "medium")
         selected_length = length if length in LENGTH_CHOICES else "medium"
 
@@ -126,7 +128,8 @@ def create_summary_blueprint(run_model, inference_slot):
         if not isinstance(summary, str) or not summary.strip():
             return render_workspace(error="Summarization failed. Please try again."), 503
         if save:
-            save_summary(user.id, summary, retention)
+            if not save_summary(user_id, summary, retention, token_digest):
+                return render_workspace(error="Your session expired or was revoked. Sign in again to save a summary."), 403
         return render_workspace(summary=summary, original=text, saved=save, metrics=metrics,
                                 stats=describe_result(text, summary))
 

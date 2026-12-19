@@ -1,10 +1,11 @@
 import click
-from flask import Blueprint, redirect, render_template, request, url_for
+import hmac
+from flask import Blueprint, current_app, redirect, render_template, request, url_for
 from sqlalchemy import delete, func
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from db import AuthSession, User, db
-from security import current_user, digest, establish_session, limiter, revoke_current_session
+from security import current_user, establish_session, limiter, revoke_current_session
 
 from services.accounts import dummy_hash, find_user, hasher, normalize_email, valid_new_password, verify_password
 
@@ -18,7 +19,7 @@ def login_account_key():
         raw = normalize_email(raw)
     except ValueError:
         raw = raw.strip().lower()[:254]
-    return digest(raw)
+    return hmac.digest(current_app.secret_key.encode(), b"login-account:" + raw.encode(), "sha256").hex()
 
 
 @auth_bp.route("/signup", methods=["GET", "POST"])

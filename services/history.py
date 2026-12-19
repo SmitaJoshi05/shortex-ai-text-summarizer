@@ -2,19 +2,31 @@ import time
 from datetime import datetime, timezone
 
 import click
-from sqlalchemy import delete, or_
+from sqlalchemy import delete, insert, literal, or_, select
 
-from db import Summary, db
+from db import AuthSession, Summary, db
 
 RETENTION_CHOICES = {"30": 30, "90": 90, "forever": None}
 
 
-def save_summary(user_id, summary, retention):
+def save_summary(user_id, summary, retention, token_digest):
+    """Authorize and insert in a single statement after potentially slow inference."""
     now = int(time.time())
     days = RETENTION_CHOICES[retention]
-    db.session.add(Summary(user_id=user_id, summary=summary, created_at=now,
-                           expires_at=now + days * 86400 if days else None))
+    expiry = now + days * 86400 if days else None
+    valid_session = select(
+        AuthSession.user_id, literal(summary), literal(now), literal(expiry),
+    ).where(
+        AuthSession.token_digest == token_digest,
+        AuthSession.user_id == user_id,
+        AuthSession.expires_at > now,
+    )
+    statement = insert(Summary).from_select(
+        ["user_id", "summary", "created_at", "expires_at"], valid_session,
+    ).returning(Summary.id)
+    saved = db.session.execute(statement).scalar_one_or_none() is not None
     db.session.commit()
+    return saved
 
 
 def visible_history(user_id):

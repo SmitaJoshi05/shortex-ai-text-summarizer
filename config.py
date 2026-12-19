@@ -40,6 +40,7 @@ def configure(app, config=None):
         RATELIMIT_STORAGE_URI=os.getenv("SHORTEX_RATELIMIT_STORAGE_URI", "memory://"),
         RATELIMIT_HEADERS_ENABLED=True,
         RATELIMIT_SWALLOW_ERRORS=False,
+        RATELIMIT_IN_MEMORY_FALLBACK_ENABLED=False,
         DEBUG=False,
     )
     defaults = InferenceSettings()
@@ -75,8 +76,12 @@ def configure(app, config=None):
     if app.config["SHORTEX_ENV"] == "production":
         app.config.update(DEBUG=False, SESSION_COOKIE_SECURE=True, SESSION_COOKIE_HTTPONLY=True,
                           SESSION_COOKIE_SAMESITE="Lax", WTF_CSRF_ENABLED=True,
-                          WTF_CSRF_SSL_STRICT=True, WTF_CSRF_CHECK_DEFAULT=True)
-        if not app.config["RATELIMIT_STORAGE_URI"] or app.config["RATELIMIT_STORAGE_URI"].startswith("memory"):
+                          WTF_CSRF_SSL_STRICT=True, WTF_CSRF_CHECK_DEFAULT=True,
+                          RATELIMIT_SWALLOW_ERRORS=False, RATELIMIT_IN_MEMORY_FALLBACK_ENABLED=False,
+                          RATELIMIT_IN_MEMORY_FALLBACK=[], SESSION_COOKIE_DOMAIN=None,
+                          SESSION_COOKIE_PATH="/", SESSION_REFRESH_EACH_REQUEST=False,
+                          WTF_CSRF_METHODS={"POST", "PUT", "PATCH", "DELETE"})
+        if not isinstance(app.config["RATELIMIT_STORAGE_URI"], str) or not app.config["RATELIMIT_STORAGE_URI"].startswith(("redis://", "rediss://")):
             raise RuntimeError("Production requires shared rate-limiter storage, such as Redis.")
         if app.config.get("TESTING") or not app.config.get("RATELIMIT_ENABLED", True):
             raise RuntimeError("Production must enable rate limiting and disable testing mode.")

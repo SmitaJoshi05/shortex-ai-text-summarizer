@@ -1,4 +1,5 @@
 import os
+import logging
 import threading
 from pathlib import Path
 
@@ -32,6 +33,12 @@ class PrivacyFlask(Flask):
 def create_app(config=None):
     app = PrivacyFlask(__name__)
     configure(app, config)
+    # Parser diagnostics may contain fragments of user documents. Keep raw
+    # third-party PDF diagnostics out of application log aggregation.
+    pdf_logger = logging.getLogger("pypdf")
+    pdf_logger.propagate = False
+    if not any(isinstance(handler, logging.NullHandler) for handler in pdf_logger.handlers):
+        pdf_logger.addHandler(logging.NullHandler())
     os.makedirs(app.instance_path, exist_ok=True)
     init_db(app)
     app.extensions["shortex_summarizer"] = create_summarizer(

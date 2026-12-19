@@ -1,5 +1,6 @@
 import hashlib
 import secrets
+import re
 import time
 
 from flask import current_app, g, session
@@ -18,6 +19,10 @@ def digest(value):
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
+def valid_session_token(token):
+    return isinstance(token, str) and re.fullmatch(r"[A-Za-z0-9_-]{43}", token) is not None
+
+
 def current_user():
     """Load and validate the signed cookie against a revocable server-side session."""
     if "current_user" in g:
@@ -25,7 +30,7 @@ def current_user():
     g.current_user = None
     token = session.get("auth_token")
     uid = session.get("user_id")
-    if isinstance(token, str) and isinstance(uid, int):
+    if valid_session_token(token) and type(uid) is int and uid > 0:
         record = db.session.get(AuthSession, digest(token))
         if record and record.user_id == uid and record.expires_at > int(time.time()):
             g.current_user = db.session.get(User, uid)
@@ -36,9 +41,9 @@ def current_user():
 
 def revoke_current_session():
     token = session.get("auth_token")
-    if isinstance(token, str):
+    if valid_session_token(token):
         record = db.session.get(AuthSession, digest(token))
-        if record:
+        if record and record.user_id == session.get("user_id"):
             db.session.delete(record)
     session.clear()
     g.current_user = None

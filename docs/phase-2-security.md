@@ -75,3 +75,6 @@ Do not consider zero provider secret-scanning alerts proof of safety.
 
 
 > Phase 3 supersedes automatic signed-in history storage and startup schema creation. See [Phase 3 backend and privacy notes](phase-3-backend.md).
+
+> Phase 6 adds parser resource controls, post-inference session authorization
+> and dependency/security scanning; see [Phase 6](phase-6-security-validation.md).

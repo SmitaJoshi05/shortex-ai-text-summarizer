@@ -12,7 +12,11 @@ from services.inference import InferenceSettings
 def test_snapshot_is_pinned_local_by_default_and_checks_hash(tmp_path, monkeypatch):
     weights = tmp_path / "pytorch_model.bin"
     weights.write_bytes(b"synthetic test weights")
-    monkeypatch.setattr(model, "MODEL_WEIGHTS_SHA256", hashlib.sha256(weights.read_bytes()).hexdigest())
+    metadata = tmp_path / "config.json"
+    metadata.write_bytes(b"synthetic config")
+    monkeypatch.setattr(model, "MODEL_FILE_HASHES", {
+        f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in (weights, metadata)
+    })
     calls = []
     def snapshot_download(**kwargs):
         calls.append(kwargs)
@@ -22,7 +26,7 @@ def test_snapshot_is_pinned_local_by_default_and_checks_hash(tmp_path, monkeypat
     assert calls[0]["revision"] == model.MODEL_REVISION
     assert calls[0]["local_files_only"] is True
     assert calls[0]["repo_id"] == "google/pegasus-xsum"
-    weights.write_bytes(b"corrupted")
+    metadata.write_bytes(b"corrupted")
     with pytest.raises(RuntimeError, match="integrity"):
         model.model_snapshot(tmp_path)
 
@@ -51,7 +55,9 @@ def test_real_tiny_pegasus_cpu_generation(tmp_path):
                            forced_eos_token_id=1)
     tiny = PegasusForConditionalGeneration(config)
     tiny.generation_config.forced_bos_token_id = 3
-    tiny.save_pretrained(tmp_path, safe_serialization=False)
+    tiny.save_pretrained(tmp_path)
+    # Transformers 5 saves safetensors; emulate the pinned legacy checkpoint.
+    torch.save(tiny.state_dict(), tmp_path / "pytorch_model.bin")
     backend = model.PegasusBackend(tmp_path, InferenceSettings(max_new_tokens=16, num_beams=1))
     assert backend.model.training is False
     assert next(backend.model.parameters()).device.type == "cpu"

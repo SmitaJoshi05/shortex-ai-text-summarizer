@@ -28,7 +28,7 @@ Use Python 3.12 in a virtual environment. Install the official CPU PyTorch
 wheel first on Linux/Windows, then the remaining dependencies:
 
 ```sh
-python -m pip install torch==2.9.1 --index-url https://download.pytorch.org/whl/cpu
+python -m pip install torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu
 python -m pip install -r requirements.txt
 ```
 
@@ -146,3 +146,8 @@ tables) and the generation library noted the equivalent zero minimum-length
 settings. Both runs succeeded. No custom training was performed.
 
 > Phase 5 adds optional per-request final output caps. The benchmark command preserves the full configured cap; see [Phase 5 frontend](phase-5-frontend.md).
+
+> Phase 6 supersedes the original dependency versions and verifies all
+> selected model artifacts, not just weights. The Phase 4 timings are
+> historical measurements on the earlier runtime. See
+> [Phase 6 validation](phase-6-security-validation.md).

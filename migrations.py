@@ -40,11 +40,11 @@ def upgrade(engine):
                             raise RuntimeError("Custom legacy references require manual migration review.")
                     legacy = {
                         "summary": (Summary, {"id", "user_id", "text", "summary"},
-                                    "id, user_id, text, summary"),
+                                    "INSERT INTO summary (id, user_id, text, summary) SELECT id, user_id, text, summary FROM summary_phase2"),
                         "auth_session": (AuthSession, {"token_digest", "user_id", "expires_at"},
-                                         "token_digest, user_id, expires_at"),
+                                         "INSERT INTO auth_session (token_digest, user_id, expires_at) SELECT token_digest, user_id, expires_at FROM auth_session_phase2"),
                     }
-                    for name, (model, columns, column_sql) in legacy.items():
+                    for name, (model, columns, copy_sql) in legacy.items():
                         if name not in tables:
                             continue
                         actual = {c["name"] for c in inspect(connection).get_columns(name)}
@@ -61,9 +61,7 @@ def upgrade(engine):
                                 raise RuntimeError("Unexpected legacy index; migration stopped.")
                             connection.exec_driver_sql(f'DROP INDEX "{index["name"]}"')
                         model.__table__.create(connection)
-                        connection.exec_driver_sql(
-                            f"INSERT INTO {name} ({column_sql}) SELECT {column_sql} FROM {old}"
-                        )
+                        connection.exec_driver_sql(copy_sql)
                         connection.exec_driver_sql(f"DROP TABLE {old}")
                 db.metadata.create_all(connection)
                 if connection.exec_driver_sql("PRAGMA foreign_key_check").first():

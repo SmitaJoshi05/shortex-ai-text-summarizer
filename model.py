@@ -7,11 +7,18 @@ from services.inference import InferenceSettings, Summarizer
 MODEL_ID = "google/pegasus-xsum"
 MODEL_REVISION = "8d8ffc158a3bee9fbb03afacdfc347c823c5ec8b"
 MODEL_WEIGHTS_SHA256 = "f19169fbf6d5bf3b3c713cb933e40a5fa22ffdb6e0d7628309e2deabc5978e59"
-# The official pinned snapshot uses PyTorch weights, not safetensors.
-MODEL_FILES = (
-    "config.json", "generation_config.json", "pytorch_model.bin",
-    "special_tokens_map.json", "spiece.model", "tokenizer.json", "tokenizer_config.json",
-)
+# Pinned metadata and LFS weights are verified before any local model loading.
+MODEL_FILE_HASHES = {
+    "pytorch_model.bin": MODEL_WEIGHTS_SHA256,
+    "config.json": "c82545efd1e8fe9039ca7b1910b988e47645b49809e9d09567ffd8e4c3b82336",
+    "generation_config.json": "e41d22e38d7d9b7d0bf472f116c734b623ce6e214320c1ecd811973b19db7a9c",
+    "special_tokens_map.json": "09059cedc26bc46bc09a52f05b92d4922e11917e87f3b92059bb1a63a59ab2c4",
+    "spiece.model": "0015189ef36359283fec8b93cf6d9ce51bca37eb1101defc68a53b394913b96c",
+    "tokenizer.json": "c6f9dba7e9828e578b18bcf3846d7529ee42509588ea35f6d6290147d5948c86",
+    "tokenizer_config.json": "67257ad202773bc101e2559e736a2c21cf53e21a0cb82a5217c3c25d1fe05398",
+}
+MODEL_FILES = tuple(MODEL_FILE_HASHES)
+
 
 
 def model_snapshot(cache_dir, *, local_only=True):
@@ -24,12 +31,14 @@ def model_snapshot(cache_dir, *, local_only=True):
         allow_patterns=list(MODEL_FILES),
         local_files_only=local_only,
     )
-    # Verify the official LFS SHA-256 before loading the legacy PyTorch
-    # checkpoint. A partial or modified cache must not reach deserialization.
-    with (Path(snapshot) / "pytorch_model.bin").open("rb") as weights:
-        actual = hashlib.file_digest(weights, "sha256").hexdigest()
-    if actual != MODEL_WEIGHTS_SHA256:
-        raise RuntimeError("Model checkpoint integrity verification failed.")
+    for filename, expected in MODEL_FILE_HASHES.items():
+        try:
+            with (Path(snapshot) / filename).open("rb") as artifact:
+                actual = hashlib.file_digest(artifact, "sha256").hexdigest()
+        except OSError:
+            raise RuntimeError("Model snapshot is incomplete.") from None
+        if actual != expected:
+            raise RuntimeError("Model snapshot integrity verification failed.")
     return snapshot
 
 
@@ -43,10 +52,11 @@ class PegasusBackend:
         torch.set_num_threads(settings.cpu_threads)
         self.torch = torch
         self.settings = settings
-        self.tokenizer = AutoTokenizer.from_pretrained(
+        # Both loaders use only the digest-verified pinned local snapshot.
+        self.tokenizer = AutoTokenizer.from_pretrained(  # nosec B615
             str(snapshot), use_fast=True, local_files_only=True, trust_remote_code=False,
         )
-        self.model = PegasusForConditionalGeneration.from_pretrained(
+        self.model = PegasusForConditionalGeneration.from_pretrained(  # nosec B615
             str(snapshot), local_files_only=True, weights_only=True, use_safetensors=False,
         )
         self.model.to("cpu")
@@ -56,7 +66,11 @@ class PegasusBackend:
         window = min(
             self.model.config.max_position_embeddings, self.tokenizer.model_max_length,
         )
-        self.input_capacity = int(window) - self.tokenizer.num_special_tokens_to_add(pair=False)
+        # PEGASUS uses one trailing EOS. Transformers 5 removed the old
+        # build_inputs_with_special_tokens API from fast tokenizers.
+        if self.tokenizer.eos_token_id is None or self.tokenizer.num_special_tokens_to_add(pair=False) != 1:
+            raise RuntimeError("Unexpected PEGASUS tokenizer special-token layout.")
+        self.input_capacity = int(window) - 1
 
     def encode(self, text):
         return self.tokenizer.encode(
@@ -66,7 +80,7 @@ class PegasusBackend:
     def generate(self, ids, remaining_seconds, *, max_new_tokens=None):
         if not ids or len(ids) > self.input_capacity:
             raise ValueError("Invalid generation window")
-        prepared = self.tokenizer.build_inputs_with_special_tokens(ids)
+        prepared = [*ids, self.tokenizer.eos_token_id]
         tensor = self.torch.tensor([prepared], dtype=self.torch.long, device="cpu")
         mask = self.torch.ones_like(tensor)
         with self.torch.inference_mode():
