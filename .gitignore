@@ -1,0 +1,39 @@
+# Python / packaging
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+ENV/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage*
+htmlcov/
+# Secrets and runtime data
+.env
+.env.*
+!.env.example
+instance/*
+!instance/.gitkeep
+uploads/*
+!uploads/.gitkeep
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+*.log
+# Model caches
+.cache/
+model_cache/
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
