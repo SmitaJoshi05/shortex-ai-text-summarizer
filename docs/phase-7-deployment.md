@@ -35,10 +35,10 @@ capacity promises. Configure an external queue/service before scaling workers.
 Redis uses a private network with no public port, a bounded memory policy and
 append-only persistence; Redis outages fail closed. A dedicated authenticated,
 TLS-enabled Redis instance is preferable when deploying across hosts.
-Caddy uses its standard image; unlike the app and Redis, the proxy may run
+Caddy uses an Alpine-patched derivative of the upstream image; unlike the app and Redis, the proxy may run
 as root with only the NET_BIND_SERVICE capability. Do not attach untrusted
 containers to the internal networks. Image tags use maintained version
-families (not immutable digests); rebuild and review image scans regularly.
+families (not immutable digests). Redis and Caddy derivative images apply current Alpine package upgrades at build time; rebuild and review scans regularly.
 
 ## Local HTTPS deployment on a Docker-capable Linux host
 
@@ -62,7 +62,7 @@ or the new file option, not both. Compose uses the file option exclusively.
 
 ```sh
 docker compose --profile prepare config --quiet
-docker compose build --pull web
+docker compose build --pull web redis proxy
 docker compose --profile prepare run --rm --no-deps model-init
 docker compose up -d --wait
 docker compose ps
@@ -176,3 +176,5 @@ deployment, credential access, or merge is configured.
   Caddy/Gunicorn/Redis HTTPS smoke test also passed using a temporary local CA
   and verified TLS (without bypassing certificate validation), secure session
   cookie and readiness checks. It does not substitute for the Docker test.
+
+> Phase 8 follow-up: the initial CI build, actual container HTTPS smoke and Python checks passed, but Trivy detected fixable BusyBox issues in the unpatched Redis image. The Dockerfiles in deploy/redis and deploy/caddy now update Alpine packages at build time; CI scans the exact three images used by Compose. The fixable high/critical gate remains unchanged.

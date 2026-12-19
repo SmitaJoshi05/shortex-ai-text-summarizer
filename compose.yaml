@@ -40,7 +40,8 @@ services:
     restart: unless-stopped
 
   redis:
-    image: redis:8-alpine
+    build: ./deploy/redis
+    image: shortex-redis:local
     user: redis
     command: ["redis-server", "--appendonly", "yes", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
     networks: [backend]
@@ -61,7 +62,8 @@ services:
     restart: unless-stopped
 
   proxy:
-    image: caddy:2-alpine
+    build: ./deploy/caddy
+    image: shortex-proxy:local
     environment:
       SHORTEX_HOST: "${SHORTEX_HOST:-localhost}"
     ports:

@@ -77,8 +77,7 @@ jobs:
       - name: Validate Compose and build fresh CPU image
         run: |
           docker compose --profile prepare config --quiet
-          docker compose build --pull web
-          docker compose pull redis proxy
+          docker compose build --pull web redis proxy
       - name: Start isolated Compose stack
         run: docker compose up -d --wait --wait-timeout 120 redis web proxy
       - name: Verify non-root user, internal Redis and HTTPS
@@ -99,7 +98,7 @@ jobs:
           curl --fail --silent --show-error --location --retry 3 https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz -o "$archive"
           echo "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  $archive" | sha256sum -c -
           tar -xzf "$archive" -C "${RUNNER_TEMP}" trivy
-          for image in shortex:local redis:8-alpine caddy:2-alpine; do
+          for image in shortex:local shortex-redis:local shortex-proxy:local; do
             # Report all high/critical issues; fail the gate on fixable ones.
             "${RUNNER_TEMP}/trivy" image --scanners vuln --severity HIGH,CRITICAL --exit-code 0 --timeout 10m "$image"
             "${RUNNER_TEMP}/trivy" image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --timeout 10m "$image"
