@@ -9,4 +9,4 @@ email-validator==2.4.0
 pypdf==7.4.1
 
 # Explicit floor for the audited transitive packaging dependency.
-setuptools==84.1.0
+setuptools==84.2.1
