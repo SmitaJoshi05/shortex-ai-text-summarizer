@@ -56,3 +56,16 @@ def establish_session(user_id):
     session.permanent = True
     session["user_id"] = user_id
     session["auth_token"] = token
+
+
+
+def login_required(view):
+    from functools import wraps
+    from flask import redirect, url_for
+
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if current_user() is None:
+            return redirect(url_for("auth.login"))
+        return view(*args, **kwargs)
+    return wrapped

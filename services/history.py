@@ -1,0 +1,55 @@
+import time
+from datetime import datetime, timezone
+
+import click
+from sqlalchemy import delete, or_
+
+from db import Summary, db
+
+RETENTION_CHOICES = {"30": 30, "90": 90, "forever": None}
+
+
+def save_summary(user_id, summary, retention):
+    now = int(time.time())
+    days = RETENTION_CHOICES[retention]
+    db.session.add(Summary(user_id=user_id, summary=summary, created_at=now,
+                           expires_at=now + days * 86400 if days else None))
+    db.session.commit()
+
+
+def history_page(user_id, page, per_page, order):
+    query = Summary.query.filter(
+        Summary.user_id == user_id,
+        or_(Summary.expires_at.is_(None), Summary.expires_at > int(time.time())),
+    )
+    # Legacy dates remain unknown; they sort last in either direction.
+    if order == "oldest":
+        query = query.order_by(Summary.created_at.asc().nulls_last(), Summary.id.asc())
+    else:
+        query = query.order_by(Summary.created_at.desc().nulls_last(), Summary.id.desc())
+    return query.paginate(page=page, per_page=per_page, error_out=False, max_per_page=100)
+
+
+def delete_summaries(user_id, summary_id=None):
+    statement = delete(Summary).where(Summary.user_id == user_id)
+    if summary_id is not None:
+        statement = statement.where(Summary.id == summary_id)
+    result = db.session.execute(statement)
+    db.session.commit()
+    return result.rowcount
+
+
+def format_utc(value):
+    return datetime.fromtimestamp(value, timezone.utc).strftime("%Y-%m-%d %H:%M UTC") if value is not None else "Unknown"
+
+
+def register_retention_command(app):
+    app.add_template_filter(format_utc, "utc_time")
+
+    @app.cli.command("purge-expired-summaries")
+    def purge_expired_summaries():
+        """Delete only summaries whose explicitly selected retention has expired."""
+        result = db.session.execute(delete(Summary).where(Summary.expires_at <= int(time.time())))
+        count = result.rowcount
+        db.session.commit()
+        click.echo(f"Purged {count} expired summaries.")

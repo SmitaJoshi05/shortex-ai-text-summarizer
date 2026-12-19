@@ -72,3 +72,6 @@ compiled bytecode also remain in Git objects. The first-party text source and hi
 changed text files were reviewed in Phase 1; no claim of exhaustive scanning of all binary or
 third-party objects is made. No historical data or credentials were reproduced in this document.
 Do not consider zero provider secret-scanning alerts proof of safety.
+
+
+> Phase 3 supersedes automatic signed-in history storage and startup schema creation. See [Phase 3 backend and privacy notes](phase-3-backend.md).

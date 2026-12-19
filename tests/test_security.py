@@ -178,7 +178,7 @@ def test_invalid_csrf_rejected(client):
 
 def test_get_state_changes_forbidden(app, client):
     signup(client)
-    post(client, "/summarize", {"text": "Synthetic input"})
+    post(client, "/summarize", {"text": "Synthetic input", "save_summary": "yes"})
     with app.app_context():
         sid = Summary.query.one().id
     assert client.get("/logout").status_code == 405
@@ -189,12 +189,13 @@ def test_get_state_changes_forbidden(app, client):
 
 def test_owner_only_summary_access(app, client):
     signup(client)
-    post(client, "/summarize", {"text": "Private synthetic input"})
+    post(client, "/summarize", {"text": "Private synthetic input", "save_summary": "yes"})
     with app.app_context():
         sid = Summary.query.one().id
     other = app.test_client()
     signup(other, "test-b@example.com")
-    assert b"Private synthetic input" not in other.get("/dashboard").data
+    assert b"Synthetic summary" not in other.get("/dashboard").data
+    assert b"Synthetic summary" in client.get("/dashboard").data
     assert post(other, f"/delete_summary/{sid}", csrf_path="/dashboard").status_code == 404
     assert post(other, "/delete_summary/999999", csrf_path="/dashboard").status_code == 404
     assert post(client, f"/delete_summary/{sid}", csrf_path="/dashboard").status_code == 302
@@ -362,3 +363,4 @@ def test_reset_revokes_active_sessions(app, client):
     assert client.get("/dashboard").status_code == 302
     assert login(client, password=PASSWORD).status_code == 401
     assert login(client, password="different-test-password").status_code == 302
+

@@ -1,0 +1,67 @@
+import os
+from datetime import timedelta
+
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
+from dotenv import load_dotenv
+
+def valid_secret(value):
+    return (
+        isinstance(value, str)
+        and len(value) >= 32
+        and len(set(value)) >= 12
+        and not any(marker in value.lower() for marker in ("placeholder", "change-me", "changeme", "your-secret", "replace-me"))
+    )
+
+
+def configure(app, config=None):
+    load_dotenv()
+    env = os.getenv("SHORTEX_ENV", "development")
+    app.config.update(
+        SHORTEX_ENV=env,
+        SECRET_KEY=os.getenv("SHORTEX_SECRET_KEY"),
+        SQLALCHEMY_DATABASE_URI=os.getenv("SHORTEX_DATABASE_URI") or "sqlite:///users.db",
+        SQLALCHEMY_TRACK_MODIFICATIONS=False,
+        SQLALCHEMY_ENGINE_OPTIONS={"hide_parameters": True},
+        HISTORY_PAGE_SIZE=20,
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=env == "production",
+        SESSION_REFRESH_EACH_REQUEST=False,
+        PERMANENT_SESSION_LIFETIME=timedelta(minutes=30),
+        WTF_CSRF_TIME_LIMIT=1800,
+        MAX_CONTENT_LENGTH=6 * 1024 * 1024,
+        MAX_FORM_MEMORY_SIZE=256 * 1024,
+        MAX_FORM_PARTS=12,
+        MAX_UPLOAD_BYTES=5 * 1024 * 1024,
+        MAX_TEXT_CHARS=50_000,
+        MAX_PDF_PAGES=30,
+        RATELIMIT_STORAGE_URI=os.getenv("SHORTEX_RATELIMIT_STORAGE_URI", "memory://"),
+        RATELIMIT_HEADERS_ENABLED=True,
+        RATELIMIT_SWALLOW_ERRORS=False,
+        DEBUG=False,
+    )
+    if config:
+        app.config.update(config)
+    # Avoid interpolating private SQL bind values into exceptions.
+    app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
+        **app.config["SQLALCHEMY_ENGINE_OPTIONS"], "hide_parameters": True
+    }
+    try:
+        backend = make_url(app.config["SQLALCHEMY_DATABASE_URI"]).get_backend_name()
+    except ArgumentError:
+        raise RuntimeError("Invalid SHORTEX_DATABASE_URI.") from None
+    if backend != "sqlite":
+        raise RuntimeError("Phase 3 migrations support SQLite only.")
+    if not valid_secret(app.config["SECRET_KEY"]):
+        raise RuntimeError("Set SHORTEX_SECRET_KEY to a unique randomly generated secret (at least 32 characters).")
+    if app.config["SHORTEX_ENV"] not in {"development", "testing", "production"}:
+        raise RuntimeError("Invalid SHORTEX_ENV.")
+    if app.config["SHORTEX_ENV"] == "production":
+        app.config.update(DEBUG=False, SESSION_COOKIE_SECURE=True, SESSION_COOKIE_HTTPONLY=True,
+                          SESSION_COOKIE_SAMESITE="Lax", WTF_CSRF_ENABLED=True,
+                          WTF_CSRF_SSL_STRICT=True, WTF_CSRF_CHECK_DEFAULT=True)
+        if not app.config["RATELIMIT_STORAGE_URI"] or app.config["RATELIMIT_STORAGE_URI"].startswith("memory"):
+            raise RuntimeError("Production requires shared rate-limiter storage, such as Redis.")
+        if app.config.get("TESTING") or not app.config.get("RATELIMIT_ENABLED", True):
+            raise RuntimeError("Production must enable rate limiting and disable testing mode.")

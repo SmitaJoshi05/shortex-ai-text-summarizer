@@ -8,13 +8,13 @@
 </head>
 <body>
   <header class="site-header">
-    <a href="{{ url_for('landing') }}" class="brand">
+    <a href="{{ url_for('summaries.landing') }}" class="brand">
       <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Shortex">
     </a>
     <nav aria-label="Main navigation">
-      <a href="{{ url_for('summarize') }}">Summarize</a>
+      <a href="{{ url_for('summaries.summarize') }}">Summarize</a>
       {% if signed_in %}
-        <a href="{{ url_for('dashboard') }}">History</a>
+        <a href="{{ url_for('summaries.dashboard') }}">History</a>
         <form method="post" action="{{ url_for('auth.logout') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button type="submit">Log out</button>
@@ -30,3 +30,4 @@
   </main>
 </body>
 </html>
+

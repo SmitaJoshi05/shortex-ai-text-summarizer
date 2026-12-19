@@ -5,8 +5,9 @@
   <div>
     <h1>Shorten your text with Shortex</h1>
     <p>Generate AI summaries from pasted text or a TXT or PDF document. Review AI outputs for accuracy before relying on them.</p>
-    <a class="button" href="{{ url_for('summarize') }}">Try Shortex</a>
+    <a class="button" href="{{ url_for('summaries.summarize') }}">Try Shortex</a>
   </div>
   <img class="hero-image" src="{{ url_for('static', filename='images/sum.png') }}" alt="Document illustration">
 </section>
 {% endblock %}
+
