@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Shortex — document summarization with opt-in history.">
+  <title>{% block title %}Shortex{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="{{ url_for('summaries.landing') }}" class="brand" aria-label="Shortex home">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span> shortex<span class="brand-dot">.</span>
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="{{ url_for('summaries.summarize') }}" {% if request.endpoint == 'summaries.summarize' %}aria-current="page"{% endif %}>Workspace</a>
+        {% if signed_in %}
+          <a href="{{ url_for('summaries.dashboard') }}" {% if request.endpoint in ['summaries.dashboard','summaries.summary_detail'] %}aria-current="page"{% endif %}>History</a>
+          <form method="post" action="{{ url_for('auth.logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="button secondary small">Log out</button>
+          </form>
+        {% else %}
+          <a href="{{ url_for('auth.login') }}" {% if request.endpoint == 'auth.login' %}aria-current="page"{% endif %}>Log in</a>
+          <a class="button small" href="{{ url_for('auth.signup') }}" {% if request.endpoint == 'auth.signup' %}aria-current="page"{% endif %}>Sign up</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span><strong>Shortex</strong> · AI document summarization</span>
+      <span>Generated summaries can be inaccurate. Verify important details.</span>
+    </div>
+  </footer>
+</body>
+</html>

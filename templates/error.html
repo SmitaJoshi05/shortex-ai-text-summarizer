@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Request error — Shortex{% endblock %}
+{% block content %}
+<section class="panel error-page">
+  <p class="eyebrow">Request error</p><h1>Request could not be completed</h1>
+  <p role="alert" class="notice error">{{ message }}</p>
+  <div class="actions"><a class="button" href="{{ url_for('summaries.summarize') }}">Return to workspace</a><a class="button secondary" href="{{ url_for('summaries.landing') }}">Home</a></div>
+</section>
+{% endblock %}

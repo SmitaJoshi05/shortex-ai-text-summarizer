@@ -1,5 +1,2 @@
-flask
-flask_sqlalchemy
-transformers
-torch
-werkzeug
+-r requirements-web.txt
+-r requirements-ai.txt
