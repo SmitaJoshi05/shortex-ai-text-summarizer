@@ -35,7 +35,7 @@ capacity promises. Configure an external queue/service before scaling workers.
 Redis uses a private network with no public port, a bounded memory policy and
 append-only persistence; Redis outages fail closed. A dedicated authenticated,
 TLS-enabled Redis instance is preferable when deploying across hosts.
-Caddy uses an Alpine-patched derivative of the upstream image; unlike the app and Redis, the proxy may run
+Caddy rebuilds the stock modules with pinned patched Go dependencies and copies the binary into an Alpine-patched upstream runtime image; unlike the app and Redis, the proxy may run
 as root with only the NET_BIND_SERVICE capability. Do not attach untrusted
 containers to the internal networks. Image tags use maintained version
 families (not immutable digests). Redis and Caddy derivative images apply current Alpine package upgrades at build time; rebuild and review scans regularly.
@@ -178,3 +178,5 @@ deployment, credential access, or merge is configured.
   cookie and readiness checks. It does not substitute for the Docker test.
 
 > Phase 8 follow-up: the initial CI build, actual container HTTPS smoke and Python checks passed, but Trivy detected fixable BusyBox issues in the unpatched Redis image. The Dockerfiles in deploy/redis and deploy/caddy now update Alpine packages at build time; CI scans the exact three images used by Compose. The fixable high/critical gate remains unchanged.
+
+> Phase 8 outcome: [CI run 50491925943](https://github.com/SmitaJoshi05/shortex-ai-text-summarizer/actions/runs/50491925943) passed all jobs, including the actual fresh Compose build, non-root and TLS smoke tests, and all three image scans with the unchanged fixable HIGH/CRITICAL gate. The application now uses Debian 13 slim with package updates. The full pinned SafeTensors CPU benchmark passed separately; see [Phase 8 validation](phase-8-release.md). Unfixable findings are still reported, not silently interpreted as passing a zero-vulnerability standard.
