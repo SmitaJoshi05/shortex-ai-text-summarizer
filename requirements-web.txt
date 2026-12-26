@@ -6,7 +6,7 @@ Flask-Limiter[redis]==4.1.1
 python-dotenv==1.2.4
 argon2-cffi==25.1.0
 email-validator==2.4.0
-pypdf==7.4.1
+pypdf==7.4.2
 
 # Explicit floor for the audited transitive packaging dependency.
 setuptools==84.1.0
